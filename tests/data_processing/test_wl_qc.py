@@ -101,31 +101,31 @@ def _write(df, root, subject, session, task):
 @pytest.fixture
 def wl_master(tmp_path):
     data_root = tmp_path / "data"
-    _write(_wl_session(LIST_A1, subject=101), data_root, 101, 1, "WL")      # WL only
-    _write(_dwl_session(LIST_A1, subject=102), data_root, 102, 1, "DWL")    # DWL only
-    _write(_wl_session(LIST_A1, subject=103), data_root, 103, 1, "WL")      # both
-    _write(_dwl_session(LIST_A1, subject=103), data_root, 103, 1, "DWL")
+    _write(_wl_session(LIST_A1, subject=7101), data_root, 7101, 1, "WL")      # WL only
+    _write(_dwl_session(LIST_A1, subject=7102), data_root, 7102, 1, "DWL")    # DWL only
+    _write(_wl_session(LIST_A1, subject=7103), data_root, 7103, 1, "WL")      # both
+    _write(_dwl_session(LIST_A1, subject=7103), data_root, 7103, 1, "DWL")
     META_RECREATE(data_root=data_root, meta_root=tmp_path / "meta").recreate("wl")
     df = pd.read_csv(tmp_path / "meta" / "wl_master.csv")
     return df.set_index("subject_id")
 
 
 def test_missing_dwl_gives_na_delay(wl_master):
-    row = wl_master.loc[101]
+    row = wl_master.loc[7101]
     assert row["task"] == "WL"
     assert pd.isna(row["delay"])
     assert row["immediate"] == len(LIST_A1)
 
 
 def test_missing_wl_gives_na_wl_columns(wl_master):
-    row = wl_master.loc[102]
+    row = wl_master.loc[7102]
     assert row["task"] == "DWL"
     assert row["delay"] == len(LIST_A1)
     assert row[[c for c in WL_SCORE_COLUMNS if c != "delay"]].isna().all()
 
 
 def test_both_files_fill_every_column(wl_master):
-    row = wl_master.loc[103]
+    row = wl_master.loc[7103]
     assert row["task"] == "WL"
     assert row[WL_SCORE_COLUMNS].notna().all()
     assert row["delay"] == len(LIST_A1)

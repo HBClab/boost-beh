@@ -8,7 +8,10 @@ from typing import Dict, Iterable, List, Optional, Tuple
 
 import pandas as pd
 
+from termcolor import cprint
+
 from .utils import QC_UTILS
+from .validation import validate_subject_session
 from .wl_qc import WL_QC
 
 
@@ -58,6 +61,7 @@ class META_RECREATE:
         self.meta_root.mkdir(parents=True, exist_ok=True)
 
         self._qc_utils = QC_UTILS()
+        self._skipped_invalid: Dict[str, int] = {}
 
     # ------------------------------------------------------------------ public
     def recreate(self, domain: str) -> Dict[str, Path]:
@@ -71,32 +75,38 @@ class META_RECREATE:
             Mapping of output filename to absolute Path.
         """
         domain_key = domain.lower()
+        self._skipped_invalid.pop(domain_key, None)
         if domain_key == "cc":
             df = self._build_cc_master()
+            self._report_skipped(domain_key)
             target = self.meta_root / "cc_master.csv"
             self._write_atomic(df, target)
             return {"cc_master.csv": target}
 
         if domain_key == "mem":
             df = self._build_mem_master()
+            self._report_skipped(domain_key)
             target = self.meta_root / "mem_master.csv"
             self._write_atomic(df, target)
             return {"mem_master.csv": target}
 
         if domain_key == "ps":
             df = self._build_ps_master()
+            self._report_skipped(domain_key)
             target = self.meta_root / "ps_master.csv"
             self._write_atomic(df, target)
             return {"ps_master.csv": target}
         
         if domain_key == "ts":
             df = self._build_ts_master()
+            self._report_skipped(domain_key)
             target = self.meta_root / "ts_master.csv"
             self._write_atomic(df, target)
             return {"ts_master.csv": target}
 
         if domain_key == "wl":
             wide, flat = self._build_wl_master()
+            self._report_skipped(domain_key)
             wide_target = self.meta_root / "wl_master_wide.csv"
             flat_target = self.meta_root / "wl_master.csv"
             self._write_atomic(wide, wide_target)
@@ -124,7 +134,31 @@ class META_RECREATE:
         for task in sorted(set(tasks)):
             pattern = f"**/{task}/data/*.csv"
             for path in sorted(self.data_root.glob(pattern)):
+                if self._is_quarantined(path):
+                    continue
                 yield task, path
+
+    @staticmethod
+    def _is_quarantined(path: Path) -> bool:
+        return "_quarantine" in path.parts
+
+    def _checked(
+        self, identifiers: ParsedIdentifiers, domain: str
+    ) -> Optional[ParsedIdentifiers]:
+        """Normalized identifiers if (subject, session) are valid, else None (counted)."""
+        result = validate_subject_session(identifiers.subject_id, identifiers.session)
+        if not result.ok:
+            self._skipped_invalid[domain] = self._skipped_invalid.get(domain, 0) + 1
+            return None
+        return ParsedIdentifiers(result.subject, result.session)
+
+    def _report_skipped(self, domain: str) -> None:
+        count = self._skipped_invalid.pop(domain, 0)
+        if count:
+            cprint(
+                f"meta {domain}: skipped {count} file(s) with invalid subject/session",
+                "yellow",
+            )
 
     def _parse_identifiers(self, csv_path: Path, df: pd.DataFrame) -> ParsedIdentifiers:
         # Prefer dataframe values (they preserve floats when applicable)
@@ -188,7 +222,11 @@ class META_RECREATE:
             if df.empty:
                 continue
 
-            identifiers = self._parse_identifiers(csv_path, df)
+            identifiers = self._checked(
+                self._parse_identifiers(csv_path, df), "cc"
+            )
+            if identifiers is None:
+                continue
             cond_col = "condition" if task in {"AF", "NF", "NNB", "VNB"} else "block_cond"
             if cond_col not in df.columns:
                 continue
@@ -251,11 +289,17 @@ class META_RECREATE:
             for task in sorted(tasks):
                 pattern = f"**/{task}/data/*.csv"
                 for csv_path in sorted(root.glob(pattern)):
+                    if self._is_quarantined(csv_path):
+                        continue
                     df = pd.read_csv(csv_path)
                     if df.empty:
                         continue
 
-                    identifiers = self._parse_identifiers(csv_path, df)
+                    identifiers = self._checked(
+                        self._parse_identifiers(csv_path, df), "ts"
+                    )
+                    if identifiers is None:
+                        continue
 
                     switch_cost = self._qc_utils.get_switching_cost(
                         df,
@@ -294,7 +338,11 @@ class META_RECREATE:
             if df.empty:
                 continue
 
-            identifiers = self._parse_identifiers(csv_path, df)
+            identifiers = self._checked(
+                self._parse_identifiers(csv_path, df), "mem"
+            )
+            if identifiers is None:
+                continue
             if "block_c" not in df.columns:
                 continue
 
@@ -361,7 +409,11 @@ class META_RECREATE:
             if df.empty:
                 continue
 
-            identifiers = self._parse_identifiers(csv_path, df)
+            identifiers = self._checked(
+                self._parse_identifiers(csv_path, df), "ps"
+            )
+            if identifiers is None:
+                continue
             if "block_c" not in df.columns:
                 continue
 
@@ -409,7 +461,11 @@ class META_RECREATE:
                 continue
             df = self._prepare_wl_dataframe(df)
 
-            identifiers = self._parse_identifiers(csv_path, df)
+            identifiers = self._checked(
+                self._parse_identifiers(csv_path, df), "wl"
+            )
+            if identifiers is None:
+                continue
             version = self._extract_version(df)
 
             wl_qc = WL_QC()

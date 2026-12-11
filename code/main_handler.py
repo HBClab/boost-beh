@@ -15,8 +15,10 @@ from data_processing.ps_qc import PS_QC
 from data_processing.utils import CONVERT_TO_CSV
 from data_processing.wl_qc import WL_QC
 from data_processing.plot_utils import CC_PLOTS, MEM_PLOTS, PS_PLOTS
-from data_processing.save_utils import SAVE_EVERYTHING
+from data_processing.save_utils import SAVE_EVERYTHING, quarantine_df
+from data_processing.validation import extract_raw_ids, validate_subject_session
 import atexit
+from collections import Counter
 from termcolor import cprint
 
 warnings.filterwarnings("ignore")
@@ -146,10 +148,34 @@ class Handler:
     def convert_to_csv(self, txt_dfs, task):
         csv_instance = CONVERT_TO_CSV(task)
         csv_dfs = csv_instance.convert_to_csv(txt_dfs)
+        csv_dfs = self._validate_and_quarantine(csv_dfs, task)
         result = self.choose_construct(csv_dfs, task)
         self._meta_rebuild_pending = True
         self._run_meta_if_needed(force=True)
         return csv_dfs, result
+
+    def _validate_and_quarantine(self, csv_dfs, task):
+        """Quarantine dfs with bad subject/session IDs; return only accepted dfs."""
+        accepted = []
+        rejected = Counter()
+        for df in csv_dfs:
+            subject_raw, session_raw = extract_raw_ids(df)
+            result = validate_subject_session(subject_raw, session_raw)
+            if result.ok:
+                accepted.append(df)
+                continue
+            quarantine_df(df, task, subject_raw, session_raw, result.reason)
+            rejected[result.reason] += 1
+        if rejected:
+            detail = ", ".join(f"{r}={n}" for r, n in sorted(rejected.items()))
+            cprint(
+                f"{task}: accepted {len(accepted)}, quarantined "
+                f"{sum(rejected.values())} ({detail})",
+                "yellow",
+            )
+        else:
+            cprint(f"{task}: accepted {len(accepted)}, quarantined 0", "green")
+        return accepted
 
 
 

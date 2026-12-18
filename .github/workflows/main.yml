@@ -9,6 +9,10 @@ permissions:
   contents: write
   pull-requests: write
 
+concurrency:
+  group: nightly-boost-ca
+  cancel-in-progress: false
+
 jobs:
   nightly-update:
     runs-on: ubuntu-latest
@@ -77,34 +81,80 @@ jobs:
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Create pull request
+        id: create
         if: steps.commit.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          BRANCH="${{ steps.branch.outputs.branch }}"
           gh pr create \
             --base main \
-            --head "${{ steps.branch.outputs.branch }}" \
+            --head "$BRANCH" \
             --title "Nightly automated changes" \
             --body "Automated nightly update created by GitHub Actions."
+          PR=$(gh pr view "$BRANCH" --json number -q .number)
+          echo "number=$PR" >> "$GITHUB_OUTPUT"
 
-      - name: Check PR merge state
-        id: pr
+      - name: Merge nightly PR
+        id: merge
+        if: steps.commit.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ steps.create.outputs.number }}
         run: |
-          STATE=$(gh pr view "${{ steps.branch.outputs.branch }}" --json mergeStateStatus -q .mergeStateStatus)
-          echo "state=$STATE" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          # mergeability is computed lazily by GitHub and is UNKNOWN right after
+          # PR creation, so poll instead of reading it once.
+          for attempt in 1 2 3 4 5 6 7 8; do
+            INFO=$(gh pr view "$PR" --json mergeable,mergeStateStatus \
+              -q '[.mergeable, .mergeStateStatus] | @tsv') || INFO=""
+            if [ -z "$INFO" ]; then
+              echo "gh pr view failed; retrying"
+              if [ "$attempt" -lt 8 ]; then
+                sleep 15
+              fi
+              continue
+            fi
+            MERGEABLE=$(echo "$INFO" | cut -f1)
+            STATE=$(echo "$INFO" | cut -f2)
+            echo "attempt $attempt/8: mergeable=$MERGEABLE mergeStateStatus=$STATE"
 
-      - name: Enable auto-merge if blocked on requirements
-        if: steps.pr.outputs.state != 'CLEAN'
+            if [ "$MERGEABLE" = "CONFLICTING" ]; then
+              gh pr close "$PR" --comment "This nightly PR conflicts with main, so it is being closed without merging. The next nightly run regenerates all data from the last 400 days, so nothing is lost."
+              echo "::warning::PR #$PR conflicts with main; closed without merging."
+              echo "result=closed" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            if [ "$MERGEABLE" = "MERGEABLE" ] && [ "$STATE" != "UNKNOWN" ]; then
+              RC=0
+              gh pr merge "$PR" --squash || RC=$?
+              if [ "$RC" -eq 0 ]; then
+                echo "result=merged" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              echo "gh pr merge failed (exit $RC); treating as transient."
+            fi
+
+            if [ "$attempt" -lt 8 ]; then
+              sleep 15
+            fi
+          done
+
+          echo "::error::PR #$PR could not be merged after 8 attempts; leaving it open for review."
+          exit 1
+
+      - name: Close superseded nightly PRs
+        if: steps.commit.outputs.changed == 'true' && (steps.merge.outputs.result == 'merged' || steps.merge.outputs.result == 'closed')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CURRENT: ${{ steps.create.outputs.number }}
         run: |
-          gh pr merge "${{ steps.branch.outputs.branch }}" --auto --squash
-
-      - name: Merge now if already clean
-        if: steps.pr.outputs.state == 'CLEAN'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh pr merge "${{ steps.branch.outputs.branch }}" --squash
+          gh pr list --state open --base main --json number,headRefName --limit 200 \
+            -q '.[] | select(.headRefName | startswith("nightly/boost-ca-")) | .number' |
+          while read -r N; do
+            if [ "$N" -lt "$CURRENT" ]; then
+              gh pr close "$N" --comment "Superseded by #$CURRENT." --delete-branch \
+                || echo "::warning::Could not close superseded PR #$N"
+            fi
+          done

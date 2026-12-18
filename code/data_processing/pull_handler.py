@@ -42,13 +42,20 @@ class Pull:
             "JATOS_BASE_URL", "https://pbsjatos.psychology.uiowa.edu"
         )).rstrip("/")
 
+    def _proxies(self):
+        """Proxy mapping for the UIowa proxy; only call when ``self.proxy`` is true."""
+        user = os.environ.get("JATOS_PROXY_USER", "").strip()
+        if not user:
+            raise RuntimeError(
+                "JATOS_PROXY_USER env var required when the proxy is enabled "
+                "(JATOS_PROXY=1). Set it to your UIowa proxy username; the "
+                "password comes from TEASE."
+            )
+        proxy_url = f"http://{user}:{self.tease}@proxy.divms.uiowa.edu:8888"
+        return {"http": proxy_url, "https": proxy_url}
+
     def load(self, days_ago=1):
         from datetime import datetime, timedelta
-
-        proxies = {
-            "http": f"http://zjgilliam:{self.tease}@proxy.divms.uiowa.edu:8888",
-            "https": f"http://zjgilliam:{self.tease}@proxy.divms.uiowa.edu:8888",
-        }
 
         url = f"{self.base_url}/jatos/api/v1/results/metadata"
         headers = {
@@ -70,7 +77,8 @@ class Pull:
             )
             if self.proxy:
                 response = requests.post(
-                    url, headers=headers, json=data, proxies=proxies, timeout=120
+                    url, headers=headers, json=data, proxies=self._proxies(),
+                    timeout=120,
                 )
             else:
                 response = requests.post(
@@ -99,10 +107,6 @@ class Pull:
         return self.return_data(study_result_ids)
 
     def return_data(self, study_result_ids):
-        proxies = {
-            "http": f"http://zjgilliam:{self.tease}@proxy.divms.uiowa.edu:8888",
-            "https": f"http://zjgilliam:{self.tease}@proxy.divms.uiowa.edu:8888",
-        }
         headers = {
             "accept": "application/octet-stream",
             "Authorization": f"Bearer {self.token}",
@@ -117,7 +121,8 @@ class Pull:
         try:
             if self.proxy:
                 response = requests.post(
-                    url, headers=headers, json=data, proxies=proxies, timeout=300
+                    url, headers=headers, json=data, proxies=self._proxies(),
+                    timeout=300,
                 )
             else:
                 response = requests.post(
@@ -147,7 +152,12 @@ class Pull:
                 with zip_ref.open(zip_info) as file:
                     file_data = file.read().decode("utf-8")
                     data_frames.append(
-                        pd.DataFrame({"file_content": [file_data]})
+                        pd.DataFrame(
+                            {
+                                "file_content": [file_data],
+                                "study_result_id": [m.group(1)],
+                            }
+                        )
                     )
 
         cprint(

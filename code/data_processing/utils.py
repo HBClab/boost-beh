@@ -30,6 +30,11 @@ class CONVERT_TO_CSV:
             flattened_df = pd.json_normalize(normalized_records, sep="_")
             flattened_df = self._harmonize_columns(flattened_df)
             flattened_df = self._normalize_semantics(flattened_df)
+            if "study_result_id" in txt_df.columns:
+                result_id = txt_df["study_result_id"].values[0]
+                if result_id is not None and str(result_id) != "nan":
+                    # attrs only: no column, so saved CSVs are unchanged
+                    flattened_df.attrs["jatos_study_result_id"] = str(result_id)
             new_dfs.append(flattened_df)
 
         return new_dfs

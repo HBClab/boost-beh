@@ -23,25 +23,6 @@
 
           python = pkgs."python${concatMajorMinor version}";
 
-
-          catppuccin-jupyterlab = python.pkgs.buildPythonPackage rec {
-            pname = "catppuccin_jupyterlab";
-            version = "0.2.4";
-            format = "wheel";
-
-            src = pkgs.fetchPypi {
-              inherit pname version;
-              format = "wheel";
-              python = "py3";
-              dist = "py3";
-              abi = "none";
-              platform = "any";
-              # sha256 (SRI) or base32 works:
-              hash = "sha256-ZDg5scRuk+SXvrledB1A3VhfxOSJpEwsbOiahpqc72c="; # <-- SRI works if you use 'hash'
-            };
-
-            doCheck = false;
-          };
           # One unified Python environment for both Lab (frontend) and the theme
           pythonEnv = python.withPackages (ps:
             [
@@ -61,7 +42,7 @@
               ps.fuzzywuzzy
               ps.flake8
               ps.pytest
-            ] ++ [ catppuccin-jupyterlab ]
+            ]
           );
         in {
           default = pkgs.mkShellNoCC {

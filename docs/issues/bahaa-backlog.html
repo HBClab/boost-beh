@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BOOST behavioral backlog</title>
+<meta name="claude:search" content="An onboarding backlog for a behavioral-data QC pipeline: fourteen issues grouped into four phases, from learning the code to producing an analysis-ready dataset. Readers filter issues by phase, expand each for tasks and acceptance criteria, and copy any issue as Markdown. Styled like a transit map with a deep green header and a phased route.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1412);--ink:light-dark(#14201d,#e6efe9);--mute:light-dark(#55635f,#9fb0aa);--rule:light-dark(#dde5e2,#22302c);--card:light-dark(#f6f9f8,#121d1a);--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--acc:light-dark(#00695a,#9fe0b4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
+code{overflow-wrap:anywhere;font-size:.9em;background:light-dark(#e9f0ed,#1b2925);padding:1px 5px;border-radius:4px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--g);color:#fff;padding:44px 0 36px}
+header h1{font-size:clamp(32px,5vw,52px);max-width:20ch}
+header p{color:var(--lime);max-width:64ch;font-size:17px;margin:16px 0 0}
+.route{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:36px;position:relative}
+.route::before{content:"";position:absolute;left:12px;right:12px;top:11px;height:6px;background:var(--lime);border-radius:3px}
+.stop{position:relative;padding-right:12px;cursor:pointer;background:none;border:0;color:inherit;text-align:left;font:inherit;padding-top:0}
+.stop i{display:block;width:28px;height:28px;border-radius:50%;background:var(--g);border:6px solid var(--lime);position:relative}
+.stop[aria-pressed=true] i{background:var(--coral);border-color:#fff}
+.stop b{display:block;font-family:"Inter Tight";font-size:20px;margin-top:12px}
+.stop span{display:block;color:var(--lime);font-size:14px;line-height:1.4;margin-top:4px}
+.stop small{display:block;font-size:13px;color:#fff;opacity:.8;margin-top:6px}
+.stop:focus-visible{outline:3px solid var(--coral);outline-offset:4px;border-radius:6px}
+@media(max-width:700px){.route{grid-template-columns:1fr;gap:18px}.route::before{left:11px;right:auto;top:12px;bottom:12px;width:6px;height:auto}.stop{display:grid;grid-template-columns:28px 1fr;column-gap:14px}.stop b{margin-top:0}.stop span,.stop small{grid-column:2}}
+.start{border-bottom:1px solid var(--rule);padding:28px 0}
+.start .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px}
+.start h2{font-size:22px;margin-bottom:8px}
+.start p,.start li{color:var(--mute);margin:0}
+.start ul{padding-left:18px;margin:0}
+main{padding:28px 0 60px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:20px}
+.bar h2{font-size:28px;margin-right:auto}
+.chip{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);font:500 15px Inter;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--g);color:#fff;border-color:var(--g)}
+.chip:focus-visible,.copy:focus-visible,summary:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.list{display:grid;gap:12px}
+details{background:var(--card);border:1px solid var(--rule);border-radius:10px}
+summary{list-style:none;cursor:pointer;padding:16px 18px;display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:baseline}
+summary::-webkit-details-marker{display:none}
+.num{font:700 18px "Inter Tight";color:var(--acc);font-variant-numeric:tabular-nums}
+summary h3{font-size:19px;line-height:1.25}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tag{font-size:13px;padding:2px 9px;border-radius:12px;background:light-dark(#e3efe9,#1c2c27);color:var(--mute)}
+.tag.first{background:var(--lime);color:var(--g);font-weight:600}
+.ph{font-size:13px;color:var(--mute);white-space:nowrap}
+.body{padding:0 18px 18px 18px;border-top:1px solid var(--rule)}
+.body h4{font:600 14px Inter;margin:16px 0 6px;color:var(--acc)}
+.body p{margin:0;max-width:70ch}
+.body ul{margin:0;padding-left:20px;max-width:75ch}
+.body li{margin:3px 0}
+.q{border-left:4px solid var(--coral);padding:8px 12px;margin-top:14px;background:light-dark(#fff3f0,#2a1915);border-radius:0 6px 6px 0}
+.copy{margin-top:16px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--g);background:none;color:var(--acc);font:600 14px Inter;cursor:pointer}
+footer{border-top:1px solid var(--rule);padding:20px 0 40px;color:var(--mute);font-size:14px}
+@media(prefers-reduced-motion:no-preference){.chip,.stop i{transition:background .15s}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Four phases from nightly QC to an analysis-ready dataset</h1>
+    <p>The BOOST behavioral pipeline already pulls, scores and QCs every task each night. These 14 issues finish the job: learn the code, clean the data, unify the outputs, then build what analysts load. Work roughly left to right; each issue lists what it depends on.</p>
+    <div class="route" id="route"></div>
+  </div>
+</header>
+
+<section class="start">
+  <div class="wrap">
+    <div>
+      <h2>Start here</h2>
+      <p>Take #001 (data dictionary) and #002 (tests) first. Together they walk every module and make the later refactors safe.</p>
+    </div>
+    <div>
+      <h2>Setup</h2>
+      <ul>
+        <li><code>nix develop</code> or a venv plus <code>pip install -r requirements.txt</code></li>
+        <li>Run one task: <code>python code/main_handler.py WL</code></li>
+        <li>Before every PR: <code>pytest</code> and <code>python -m flake8 code</code></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Where things live</h2>
+      <ul>
+        <li><code>code/main_handler.py</code> routes each task to its QC</li>
+        <li><code>code/data_processing/</code> holds QC, scoring and <code>meta.py</code></li>
+        <li><code>meta/</code> holds the aggregate CSVs analysts use</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<main>
+  <div class="wrap">
+    <div class="bar">
+      <h2>Issues</h2>
+      <div id="chips" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+    </div>
+    <div class="list" id="list"></div>
+  </div>
+</main>
+
+<footer><div class="wrap">Full drafts with front matter live in <code>docs/issues/</code> in the repo. Conventions follow <code>AGENTS.md</code>: tests under <code>tests/</code> mirroring the package, fixtures in <code>tests/fixtures/</code>, synthetic data only.</div></footer>
+
+<script>
+{
+const PH = [
+  {n:1, name:"Learn", blurb:"Document every output and test every QC rule"},
+  {n:2, name:"Integrity", blurb:"Clean sessions, subjects, QC flags and stale files"},
+  {n:3, name:"Structure", blurb:"One schema, one config, one QC loop"},
+  {n:4, name:"Analysis", blurb:"Wide dataset, derived scores, recall order, reports"}
+];
+const I = [
+ {id:"001",ph:1,first:1,t:"Write a data dictionary for every output CSV",labels:["docs"],deps:[],
+  why:"No single place explains what each column in meta/*.csv means, its units, or how it was scored. Writing this is the fastest way to learn the pipeline end to end.",
+  tasks:["Create docs/data_dictionary.md","For each file: what one row is, its key, and which function writes it","For each column: type, units (ms, %, count), allowed values, scoring rule linked to the code","Document every condition code per task (AF con/inc, FN 1/2, …)","Document QC categories 1/2/3 per construct and their thresholds","List open questions the code could not answer"],
+  acc:["Every column of every meta/ CSV appears","Each scoring rule links to a file and line in code/"]},
+ {id:"002",ph:1,first:1,t:"Add tests for CC, PS, MEM QC and META_RECREATE",labels:["tests"],deps:[],
+  why:"Only WL QC and CSV conversion have tests (9 total). Later refactors need a safety net.",
+  tasks:["Synthetic fixture CSVs in tests/fixtures/ for AF, LC and FN","test_cc_qc.py: pass case, flag at or below threshold, max-RT run detection","test_ps_qc.py: same, including the DSST branch","test_mem_qc.py: accuracy, mean RT and count rollups","test_meta.py: temp data/ tree, run META_RECREATE per domain, assert columns and row counts"],
+  acc:["pytest passes locally and in CI","Each QC class has at least one pass and one flag case"]},
+ {id:"003",ph:2,t:"Normalize session values across all masters",labels:["data-integrity"],deps:["002"],
+  why:"cc_master.csv has sessions 1–3 but also 33 (12 rows), nan (139 rows) and a header row written as data; master_acc.csv uses 2.0. Cross-task joins on subject and session will silently drop or duplicate rows.",
+  tasks:["One normalize_session() helper in utils.py, used by meta.py and main_handler.py","Integer output; 2.0 becomes 2","Trace 33 and nan back to raw JATOS submissions; decide with the study team","Stop the header row leaking into cc_master.csv","Unresolvable rows go to meta/qc_session_issues.csv"],
+  acc:["Only valid integer sessions in every master","Tests cover 1, \"1\", 1.0, \"ses-1\", nan, 33"]},
+ {id:"004",ph:2,t:"Exclude test and pilot subjects explicitly",labels:["data-integrity"],deps:["003"],
+  why:"Staff test IDs (0 and 1) appear in the masters, so every analyst has to remember to filter them.",
+  tasks:["Confirm the full list of test and pilot IDs with the study team","EXCLUDED_SUBJECTS constant or config/excluded_subjects.csv with a reason column","Apply in META_RECREATE; keep subject-level files on disk","Write dropped rows to meta/excluded_rows.csv"],
+  acc:["No excluded ID in any master","A test drops an excluded subject from the fixture tree"]},
+ {id:"005",ph:2,t:"Carry the QC category into every master",labels:["data-integrity"],deps:["003"],
+  why:"The QC result (1 pass, 2 flagged, 3 unusable) only lives in the per-subject filename (…_cat-k.csv). Analysts cannot filter by it.",
+  tasks:["Parse cat-k in META_RECREATE (FILENAME_PATTERN already sits there) and add qc_category","WL keeps separate qc_category_wl and qc_category_dwl","Document categories per construct in the data dictionary"],
+  acc:["Every master row has a non-null qc_category","A test covers each value"]},
+ {id:"006",ph:2,t:"Report unpaired WL / DWL submissions",labels:["data-integrity","wl"],deps:["003"],
+  why:"Delayed recall is submitted separately and merged by subject and session. Three rows are DWL-only and WL-only rows get NA delay, but nobody is told which pairs are missing or mismatched.",
+  tasks:["meta/wl_pairing_report.csv: subject, session, has_wl, has_dwl, versions, issue","Flag A/B/C list-version mismatches between WL and DWL","Decide with the study team whether DWL-only rows stay in the master"],
+  acc:["Every unpaired or mismatched session is listed","Tests cover both, WL only, DWL only, version mismatch"]},
+ {id:"007",ph:2,t:"Generate or retire orphaned meta outputs",labels:["data-integrity"],deps:[],
+  why:"master_acc.csv, the two dsmc_*.csv reports, meta_file.csv and data.json are not written by any code in the repo, so they go stale silently.",
+  tasks:["Find out who uses each file and how it was produced","Add a generator (e.g. a dsmc domain in META_RECREATE) or delete it","Run kept generators from the nightly pipeline"],
+  acc:["Every file in meta/ and the repo root is produced by main_handler.py all, or removed"]},
+ {id:"008",ph:3,t:"One long-format schema for all masters",labels:["refactor","schema"],deps:["003","005"],
+  why:"CC, MEM, PS and WL each write a different shape, so every consumer needs a special case per task.",
+  tasks:["Agree the columns in the issue first: task, construct, subject_id, session, site, study, date, condition, metric, value, qc_category","Take site and study from the data/study/site/ path; add submission date","Build meta/beh_long.csv; derive the existing masters from it so nothing downstream breaks","Schema test: names, dtypes, no duplicate keys"],
+  acc:["Unique key (task, subject_id, session, condition, metric)","Existing master files unchanged apart from #005's column"]},
+ {id:"009",ph:3,t:"Centralize QC thresholds in one config module",labels:["refactor"],deps:["002"],
+  why:"Accuracy cutoffs are literals at the qc_*_dfs call sites, max-RT limits sit in QC_UTILS, WL cutoffs in utils.py. Hard to answer: what are our QC rules?",
+  tasks:["code/data_processing/qc_config.py with UPPER_SNAKE_CASE constants per task","Replace every literal at the call sites","Reference the config from the data dictionary"],
+  acc:["No threshold literals left in QC modules or main_handler.py","Outputs byte-identical on fixture data"]},
+ {id:"010",ph:3,t:"Share one QC loop across constructs",labels:["refactor"],deps:["002","009"],
+  why:"qc_cc_dfs, qc_ps_dfs, qc_mem_dfs and qc_wl_dfs repeat the same steps, with slightly different session handling, one cause of #003.",
+  tasks:["Define TaskQC with run(df) and plot(df_all)","Wrap each construct's QC class","Replace the four methods with one loop using the #003 session helper","Keep skipped-subject logging"],
+  acc:["main_handler.py all produces identical data/ and meta/ before and after (diff them)","A new task needs only a new TaskQC entry"]},
+ {id:"011",ph:4,t:"Build the subject × session analysis dataset",labels:["analysis"],deps:["008","004"],
+  why:"This is what analysts actually load: one row per subject per session with every task's scores side by side.",
+  tasks:["Pivot beh_long.csv into meta/beh_analysis_wide.csv with names like AF_inc_mean_rt","Include site, study, session, per-task date and QC category","Add n_tasks_complete and per-task availability flags","Document naming rules in the data dictionary"],
+  acc:["One row per (subject_id, session)","Every score traces back to beh_long.csv (tested on fixtures)"]},
+ {id:"012",ph:4,t:"Add derived scores per task",labels:["analysis"],deps:["008"],
+  why:"The masters hold condition summaries; analyses use standard derived scores. Confirm the list with the PI before coding.",
+  tasks:["Flanker: incongruent − congruent RT and accuracy cost","Task switching: switch − repeat cost, mixing cost","N-back: hit rate, false-alarm rate, d′","PS: mean RT and items per minute","MEM: hit and false-alarm rates, d′ where old/new exist","WL: total learning, learning slope, delayed retention (delay / block 5), proactive interference","Formulas in the dictionary first; code in derived.py; append as new metric values"],
+  acc:["Every derived metric has a documented formula and a hand-computed test"]},
+ {id:"013",ph:4,t:"WL recall-order output",labels:["analysis","wl"],deps:["003"],
+  why:"The study team wants the words recalled, in order, for each trial, to study how memories were organized (serial position, clustering) and to learn from errors. Spec: docs/feat/001-wl-recall-order.md.",
+  tasks:["Add output_position per block before concatenation in WL_UTILS and DWL_UTILS; today's trial_index is assigned after concatenating distraction, immediate, learn, so it is not chronological","Keep intrusions, repeats and empty entries, each flagged","meta/wl_recall_long.csv: one row per recalled word with position, typed word, match, ratio, flags, timing","meta/wl_recall_order.csv: same columns as wl_master.csv, each cell a |-separated list","Fill in the spec's technical section"],
+  q:"Open question for the study team: should the list hold what was typed, or the list word it matched? Draft default: matched word, intrusions as typed text plus *, repeats plus ^.",
+  acc:["Output order matches keystroke order in a fixture","Tests cover an intrusion, a repeat, an empty entry and a DWL-only session"]},
+ {id:"014",ph:4,t:"Longitudinal and completeness reports in the pipeline",labels:["analysis","reporting"],deps:["011","007"],
+  why:"DSMC completeness reports are updated by hand, and nothing shows change across sessions.",
+  tasks:["Generate both dsmc_*.csv files from the analysis dataset in the nightly run","meta/beh_change.csv: session 2 − 1 and 3 − 1 per subject and metric","A group plot per construct in group/plots/ with session means and error bars"],
+  acc:["DSMC files match today's hand-made versions, or differences are explained","The nightly Action refreshes all three outputs"]}
+];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c]);
+let cur = 0;
+const md = x => `## ${x.t}\n\nLabels: ${[x.first?"good-first-issue":null,...x.labels].filter(Boolean).join(", ")}\nDepends on: ${x.deps.length?x.deps.map(d=>"#"+d).join(", "):"none"}\n\n### Why\n${x.why}\n\n### Tasks\n${x.tasks.map(t=>"- [ ] "+t).join("\n")}\n${x.q?"\n> "+x.q+"\n":""}\n### Acceptance criteria\n${x.acc.map(t=>"- "+t).join("\n")}\n`;
+const route = document.getElementById("route"), chips = document.getElementById("chips"), list = document.getElementById("list");
+function draw(){
+  route.innerHTML = PH.map(p => `<button class="stop" data-p="${p.n}" aria-pressed="${cur===p.n}"><i></i><b>${p.n} · ${esc(p.name)}</b><span>${esc(p.blurb)}</span><small>${I.filter(x=>x.ph===p.n).map(x=>"#"+x.id).join(" ")}</small></button>`).join("");
+  chips.innerHTML = [{n:0,name:"All"},...PH].map(p => `<button class="chip" data-p="${p.n}" aria-pressed="${cur===p.n}">${esc(p.name)}</button>`).join("");
+  list.innerHTML = I.filter(x => !cur || x.ph===cur).map(x => `<details id="i${x.id}"><summary><span class="num">#${x.id}</span><div><h3>${esc(x.t)}</h3><div class="meta">${x.first?'<span class="tag first">good first issue</span>':""}${x.labels.map(l=>`<span class="tag">${esc(l)}</span>`).join("")}${x.deps.length?`<span class="tag">after ${x.deps.map(d=>"#"+d).join(", ")}</span>`:""}</div></div><span class="ph">Phase ${x.ph}</span></summary><div class="body"><h4>Why</h4><p>${esc(x.why)}</p><h4>Tasks</h4><ul>${x.tasks.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>${x.q?`<p class="q">${esc(x.q)}</p>`:""}<h4>Done when</h4><ul>${x.acc.map(t=>`<li>${esc(t)}</li>`).join("")}</ul><button class="copy" data-id="${x.id}">Copy as Markdown</button></div></details>`).join("");
+}
+function pick(e){
+  const b = e.target.closest("[data-p]"); if(!b) return;
+  const p = +b.dataset.p; cur = (cur===p && b.classList.contains("stop")) ? 0 : p; draw();
+  if(b.classList.contains("stop")) list.scrollIntoView({behavior:"smooth"});
+}
+route.addEventListener("click", pick); chips.addEventListener("click", pick);
+list.addEventListener("click", async e => {
+  const b = e.target.closest(".copy"); if(!b) return;
+  const x = I.find(i => i.id===b.dataset.id);
+  try { await navigator.clipboard.writeText(md(x)); b.textContent = "Copied"; } catch { b.textContent = "Copy blocked by browser"; }
+  setTimeout(() => b.textContent = "Copy as Markdown", 1600);
+});
+addEventListener("claude:export", e => e.detail.setRows("#list", I.map(x => ({"#":x.id,"Issue":x.t,"Phase":PH[x.ph-1].name,"Labels":x.labels.join(", "),"Depends on":x.deps.join(", "),"Why":x.why,"Tasks":x.tasks.join("; "),"Done when":x.acc.join("; ")}))));
+draw();
+}
+</script>
+</body>
+</html>

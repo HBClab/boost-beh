@@ -32,6 +32,7 @@ def test_cc_high_accuracy_is_category_1():
 def test_cc_low_condition_accuracy_is_category_2():
     df = _load()
     # NF rows are indices 10-19; zero out the last six so NF lands at 40%.
+    # accuracy comes back in percent, so the threshold is on the 0-100 scale
     df.loc[(df["condition"] == "NF") & (df.index >= 14), "correct"] = 0
     category, acc = _cc().cc_qc(df, threshold=60)
     assert category == 2

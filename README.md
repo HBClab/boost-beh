@@ -64,6 +64,8 @@ To target a single task, run `python code/main_handler.py WL`. To mirror the nig
    - `JATOS_TOKEN` — required for `Handler.pull()`.
    - `JATOS_BASE_URL` — optional; defaults to `https://pbsjatos.psychology.uiowa.edu`.
    - `TEASE` — optional proxy password (local proxy path only; nightly uses `proxy=False`).
+   - `JATOS_PROXY_USER` — proxy username; required only when `JATOS_PROXY=1` (no default).
+   - `BOOST_MAX_SESSION` — optional highest valid session number (default 12); sessions outside `1..N` are quarantined under `data/_quarantine/` and listed in `meta/quarantine_report.csv`.
    - GitHub Actions: set repo secret `JATOS_TOKEN` and optional variable `JATOS_BASE_URL`.
 
 ## Running QC Locally

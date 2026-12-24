@@ -3,6 +3,7 @@ import os
 import re
 import sys
 import zipfile
+from collections import Counter
 from io import BytesIO
 
 import pandas as pd
@@ -10,6 +11,27 @@ import requests
 from termcolor import cprint
 
 _STUDY_RESULT_DIR = re.compile(r"(?:^|/)study_result_(\d+)(?:/|$)")
+
+
+def _in_window(result, cutoff_ms):
+    """True if the result was last active after the cutoff.
+
+    Unfinished results have no endDate, so fall back to when they were last
+    seen or started. Keep results with no date at all, so they still show up.
+    """
+    for key in ("endDate", "lastSeenDate", "startDate"):
+        if result.get(key) is not None:
+            return result[key] >= cutoff_ms
+    return True
+
+
+def _has_finished_data(result):
+    """True if a component finished and saved data (JATOS reports empty as 1 B)."""
+    return any(
+        comp.get("componentState") == "FINISHED"
+        and ((comp.get("data") or {}).get("size") or 0) > 1
+        for comp in result.get("componentResults") or []
+    )
 
 
 class Pull:
@@ -82,6 +104,8 @@ class Pull:
             cprint(f"Error during API request: {e}", "red")
             return []
 
+        self._log_result_states(response_json.get("data", []), cutoff_time)
+
         study_result_ids = [
             study_result["id"]
             for study in response_json.get("data", [])
@@ -97,6 +121,49 @@ class Pull:
         if not study_result_ids:
             return []
         return self.return_data(study_result_ids)
+
+    def _log_result_states(self, studies, cutoff_time):
+        """Log result counts per study and state; warn about unfinished ones.
+
+        Only counts are printed: the nightly log is public.
+        """
+        by_id = {study.get("studyId"): study for study in studies}
+        for study_id in self.IDs:
+            study = by_id.get(study_id)
+            if study is None:
+                cprint(
+                    f"  study {study_id} (task={self.taskName}): "
+                    "not returned by JATOS",
+                    "yellow",
+                )
+                continue
+
+            label = f"{study.get('studyTitle')} (study {study_id})"
+            results = [
+                r for r in study.get("studyResults", [])
+                if _in_window(r, cutoff_time)
+            ]
+            if not results:
+                cprint(f"  {label}: no results in window", "cyan")
+                continue
+
+            states = Counter(r.get("studyState") for r in results)
+            counts = ", ".join(
+                f"{state}={n}" for state, n in sorted(states.items(), key=str)
+            )
+            cprint(f"  {label}: {counts}", "cyan")
+
+            unfinished = [
+                r for r in results if r.get("studyState") != "FINISHED"
+            ]
+            if unfinished:
+                with_data = sum(_has_finished_data(r) for r in unfinished)
+                cprint(
+                    f"  WARNING {label}: {len(unfinished)} of {len(results)} "
+                    f"results are not FINISHED and are skipped; {with_data} of "
+                    "them have a finished component with data",
+                    "yellow",
+                )
 
     def return_data(self, study_result_ids):
         proxies = {

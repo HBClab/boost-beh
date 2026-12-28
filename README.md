@@ -79,9 +79,10 @@ Outputs land under `data/` using the subject -> task folder pattern enforced by 
 - `cc_master.csv`: condition-level accuracy, mean RT of correct trials and trial counts for CC tasks.
 - `mem_master.csv`: the same for FN/SM.
 - `ps_master.csv`: per-block correct counts for PS tasks.
-- `wl_master_wide.csv` & `wl_master.csv`: wide vs flattened WL summaries combining WL + DWL submissions.
+- `wl_master_wide.csv` & `wl_master.csv`: WL + DWL scores per block, with repeats in their own columns.
 
-CC, MEM and PS scores use test trials only. `docs/data_dictionary.md` has the scoring rules.
+CC, MEM and PS scores use test trials only. `docs/data_dictionary.md` has the scoring rules, and
+`code/data_processing/scoring_rules.py` has the choices the study team can change.
 
 ## Visual Artifacts
 - Participant plots are co-located with their data under `data/.../plot/`.

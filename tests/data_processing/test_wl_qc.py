@@ -40,23 +40,20 @@ def _type_words(words, condition, block_c, subject=7, session=1):
 
 
 def _wl_session(immediate_words, subject=7, session=1):
-    """A complete WL session. The first entry of each phase is unscored, so
-    each phase starts with a lead-in word."""
+    """A complete WL session: a start row, then every phase."""
     header = pd.DataFrame([{"response": "space", "multichar_response": ""}])
     parts = [header]
     for trial in range(1, 6):
-        parts.append(_type_words(["x"] + LIST_A1 if trial == 1 else LIST_A1,
-                                 "learn", trial, subject, session))
-    parts.append(_type_words(["x"] + LIST_A2, "distr", 6, subject, session))
-    parts.append(_type_words(["x"] + immediate_words, "immed", 7, subject, session))
+        parts.append(_type_words(LIST_A1, "learn", trial, subject, session))
+    parts.append(_type_words(LIST_A2, "distr", 6, subject, session))
+    parts.append(_type_words(immediate_words, "immed", 7, subject, session))
     df = pd.concat(parts, ignore_index=True)
     df["subject_id"], df["session_number"], df["task_vers"] = subject, session, "A"
     return df
 
 
 def _dwl_session(words, subject=7, session=1):
-    header = {"condition": None, "response": "space", "multichar_response": ""}
-    rows = [header] + [
+    rows = [
         {"condition": "delay", "response": "enter", "multichar_response": w + "enter"}
         for w in words
     ]

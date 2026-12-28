@@ -204,7 +204,33 @@ class CONVERT_TO_CSV:
         return None
 
 
+# Column that says whether a row is a test trial, by domain. Practice, learning
+# and instruction rows carry other labels.
+TEST_LABEL_COLUMN = {"cc": "block", "mem": "block", "ps": "condition"}
+TEST_LABEL = "test"
+
+
 class QC_UTILS:
+
+    @staticmethod
+    def get_test_trials(df, domain):
+        """
+        Return the test trials of a CC, MEM or PS session. Scores use these only.
+
+        Args:
+            df (pd.DataFrame): All rows of one session.
+            domain (str): 'cc', 'mem' or 'ps' (see TEST_LABEL_COLUMN).
+        Returns:
+            pd.DataFrame: The test rows in file order; empty if there are none.
+        Raises:
+            ValueError: If the label column is missing, because practice rows
+                could not be told apart from test rows.
+        """
+        column = TEST_LABEL_COLUMN[domain]
+        if column not in df.columns:
+            raise ValueError(f"no '{column}' column, so test trials cannot be told from practice")
+        labels = df[column].astype(str).str.strip().str.lower()
+        return df[labels == TEST_LABEL].copy()
 
     @staticmethod
     def get_avg_rt(df, rt_column_name, conditon_column_name):

@@ -24,10 +24,12 @@ class PS_QC:
             CATEGORY -> int: The category of data quality.
                 - CATEGORY = 1: Data is within acceptable limits.
                 - CATEGORY = 2: At least one condition has accuracy <= threshold.
-                - CATEGORY = 3: At least one condition has accuracy == 0% or contains unreported data.
+                - CATEGORY = 3: At least one condition has accuracy == 0% or contains unreported data,
+                  or there are no test trials.
             accuracy -> dict: Accuracy by condition
                 - Condition: The block or condition
                 - Accuracy: float with accuracy for the block/condition
+        Practice and learning rows are left out before any of the steps below.
         Steps:
             1. Check if the number of rows in the submission is within 5% of the expected range (137-153 rows).
             - Raises ValueError if this condition is not met.
@@ -44,7 +46,9 @@ class PS_QC:
 
         CATEGORY = 1
 
-        raw = pd.DataFrame(submission)
+        raw = QC_UTILS.get_test_trials(pd.DataFrame(submission), "ps")
+        if raw.empty:
+            return 3, {}
 
         # Call the get_max_rt_info method from QC_UTILS
         num_trials, max_consecutive, consecutive_ranges = QC_UTILS.get_max_rt_info(

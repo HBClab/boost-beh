@@ -81,6 +81,8 @@ Outputs land under `data/` using the subject -> task folder pattern enforced by 
 - `ps_master.csv`: per-block correct counts for PS tasks.
 - `wl_master_wide.csv` & `wl_master.csv`: wide vs flattened WL summaries combining WL + DWL submissions.
 
+CC, MEM and PS scores use test trials only. `docs/data_dictionary.md` has the scoring rules.
+
 ## Visual Artifacts
 - Participant plots are co-located with their data under `data/.../plot/`.
 - Shared reference visuals live in `group/plots/` (e.g., `flanker.png`, `task_switching.png`) for quick distribution in slide decks.

@@ -8,6 +8,7 @@ from typing import Dict, Iterable, List, Optional, Tuple
 
 import pandas as pd
 
+from . import scoring_rules
 from .utils import QC_UTILS
 from .wl_qc import WL_QC
 
@@ -187,6 +188,25 @@ class META_RECREATE:
             print(f"WARNING: one {task} file is not scored: {err}")
             return df.iloc[0:0]
 
+    def _rt_and_counts(self, scored: pd.DataFrame, task: str, cond_col: str):
+        """Mean RT, scored trials and correct trials, each as {condition: value}."""
+        timed = scored
+        if task in scoring_rules.RT_CORRECT_TRIALS_ONLY:
+            timed = scored[scored["correct"] == 1]
+        rt_by = self._qc_utils.get_avg_rt(
+            timed,
+            rt_column_name="response_time",
+            conditon_column_name=cond_col,
+        )
+        n_correct_by = self._qc_utils.get_count_correct(
+            scored,
+            block_cond_column_name=cond_col,
+            acc_column_name="correct",
+            correct_symbol=1,
+        )
+        n_trials_by = scored.groupby(cond_col).size().to_dict()
+        return rt_by, n_trials_by, n_correct_by
+
     # ----------------------------------------------------------- domain builds
     def _build_cc_master(self) -> pd.DataFrame:
         records: List[Dict[str, object]] = []
@@ -204,6 +224,8 @@ class META_RECREATE:
 
             df = self._normalize_correct_column(df, "correct")
             df = self._test_trials(df, "cc", task)
+            # n-back rows that start a block have no correct value and are not scored
+            df = df[df["correct"].isin([0, 1])]
             if df.empty:
                 continue
 
@@ -214,22 +236,19 @@ class META_RECREATE:
                 correct_symbol=1,
                 incorrect_symbol=0,
             )
-            rt_by = self._qc_utils.get_avg_rt(
-                df,
-                rt_column_name="response_time",
-                conditon_column_name=cond_col,
-            )
+            rt_by, n_trials_by, n_correct_by = self._rt_and_counts(df, task, cond_col)
 
-            all_conditions = sorted(set(acc_by.keys()) | set(rt_by.keys()), key=str)
-            for cond in all_conditions:
+            for cond in sorted(acc_by, key=str):
                 records.append(
                     {
                         "task": task,
                         "subject_id": identifiers.subject_id,
                         "session": identifiers.session,
                         "condition": cond,
-                        "accuracy": float(acc_by.get(cond, 0.0)),
+                        "accuracy": float(acc_by[cond]),
                         "mean_rt": float(rt_by.get(cond, float("nan"))),
+                        "n_trials": int(n_trials_by[cond]),
+                        "n_correct": int(n_correct_by[cond]),
                     }
                 )
 
@@ -242,6 +261,8 @@ class META_RECREATE:
                 "condition",
                 "accuracy",
                 "mean_rt",
+                "n_trials",
+                "n_correct",
             ],
         )
         if not df.empty:
@@ -313,15 +334,10 @@ class META_RECREATE:
 
             df = self._normalize_correct_column(df, "correct")
             df = self._test_trials(df, "mem", task)
+            df = df[df["correct"].isin([0, 1])]
             if df.empty:
                 continue
 
-            ct_by = self._qc_utils.get_count_correct(
-                df,
-                block_cond_column_name="block_c",
-                acc_column_name="correct",
-                correct_symbol=1,
-            )
             acc_by = self._qc_utils.get_acc_by_block_cond(
                 df,
                 block_cond_column_name="block_c",
@@ -329,25 +345,20 @@ class META_RECREATE:
                 correct_symbol=1,
                 incorrect_symbol=0,
             )
-            rt_by = self._qc_utils.get_avg_rt(
-                df,
-                rt_column_name="response_time",
-                conditon_column_name="block_c",
-            )
+            rt_by, n_trials_by, n_correct_by = self._rt_and_counts(df, task, "block_c")
 
-            all_conditions = sorted(
-                set(ct_by.keys()) | set(acc_by.keys()) | set(rt_by.keys()), key=str
-            )
-            for cond in all_conditions:
+            for cond in sorted(acc_by, key=str):
                 records.append(
                     {
                         "task": task,
                         "subject_id": identifiers.subject_id,
                         "session": identifiers.session,
                         "condition": cond,
-                        "count_correct": int(ct_by.get(cond, 0)),
+                        "count_correct": int(n_correct_by[cond]),
                         "mean_rt": float(rt_by.get(cond, float("nan"))),
-                        "accuracy": float(acc_by.get(cond, 0.0)),
+                        "accuracy": float(acc_by[cond]),
+                        "n_trials": int(n_trials_by[cond]),
+                        "n_correct": int(n_correct_by[cond]),
                     }
                 )
 
@@ -361,6 +372,8 @@ class META_RECREATE:
                 "count_correct",
                 "mean_rt",
                 "accuracy",
+                "n_trials",
+                "n_correct",
             ],
         )
         if not df.empty:

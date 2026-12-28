@@ -188,3 +188,84 @@ class TestQcUsesTestTrials:
     def test_no_test_rows_is_category_3(self, domain, label, condition, practice):
         df = _session(_rows(9, 1, **{label: practice, condition: 1}))
         assert _qc(domain, df) == (3, {})
+
+
+# ------------------------------- reaction time of correct test trials (#283)
+def _trial(correct, rt, **columns):
+    return {"block": "test", **columns, "correct": correct, "response_time": rt}
+
+
+def test_flanker_rt_leaves_out_errors_and_missed_responses(tmp_path):
+    df = _session([
+        _trial(1, 9000, block="prac", condition="con"),
+        _trial(1, 400, condition="con"),
+        _trial(1, 600, condition="con"),
+        _trial(0, 3000, condition="con"),    # wrong key
+        _trial(0, 1800, condition="con"),    # no key: scored 0, RT is the time limit
+        _trial(1, 700, condition="inc"),
+    ])
+    _save(df, tmp_path, "AF")
+    df = _master(tmp_path, "cc").set_index("condition")
+    # con: (400 + 600) / 2 = 500 ms, 2 of 4 right
+    columns = ["mean_rt", "n_trials", "n_correct", "accuracy"]
+    assert df.loc["con", columns].tolist() == [500, 4, 2, 50]
+    assert df.loc["inc", columns].tolist() == [700, 1, 1, 100]
+
+
+@pytest.mark.parametrize("task", ["NNB", "VNB"])
+def test_nback_leaves_out_block_start_rows(tmp_path, task):
+    """The first trial of a 1-back block and the first two of a 2-back block
+    have nothing to compare with, so ``correct`` is empty."""
+    df = _session([
+        _trial(None, 40000, condition="1-Back", block_c=1),
+        _trial(1, 700, condition="1-Back", block_c=1),
+        _trial(1, 900, condition="1-Back", block_c=1),
+        _trial(0, 2001, condition="1-Back", block_c=1),
+        _trial(None, 30000, condition="2-Back", block_c=1),
+        _trial(None, 20000, condition="2-Back", block_c=1),
+        _trial(1, 1000, condition="2-Back", block_c=1),
+        _trial(0, 1500, condition="2-Back", block_c=1),
+    ])
+    _save(df, tmp_path, task)
+    df = _master(tmp_path, "cc").set_index("condition")
+    assert df.loc["1-Back", ["mean_rt", "n_trials", "n_correct"]].tolist() == [800, 3, 2]
+    assert df.loc["2-Back", ["mean_rt", "n_trials", "n_correct"]].tolist() == [1000, 2, 1]
+    assert df.loc["2-Back", "accuracy"] == 50
+
+
+@pytest.mark.parametrize("task", ["FN", "SM"])
+def test_mem_rt_uses_correct_test_trials(tmp_path, task):
+    df = _session([
+        _trial(1, 9000, block="prac", block_c=1),
+        _trial(1, 1200, block_c=1),
+        _trial(1, 1400, block_c=1),
+        _trial(1, 1600, block_c=1),
+        _trial(0, 4001, block_c=1),
+    ])
+    _save(df, tmp_path, task)
+    row = _master(tmp_path, "mem").loc[0]
+    # (1200 + 1400 + 1600) / 3 = 1400 ms, 3 of 4 right
+    assert row[["mean_rt", "n_trials", "n_correct", "count_correct", "accuracy"]].tolist() == [
+        1400, 4, 3, 3, 75,
+    ]
+
+
+def test_rt_is_empty_when_no_trial_is_correct(tmp_path):
+    _save(_session([_trial(0, 500, condition="con"), _trial(0, 600, condition="con")]),
+          tmp_path, "NF")
+    row = _master(tmp_path, "cc").loc[0]
+    assert pd.isna(row["mean_rt"])
+    assert row[["n_trials", "n_correct", "accuracy"]].tolist() == [2, 0, 0]
+
+
+def test_tasks_outside_the_correct_only_list_use_all_scored_trials(tmp_path, monkeypatch):
+    """The list is the one place to change if the study team wants all trials."""
+    monkeypatch.setattr("data_processing.scoring_rules.RT_CORRECT_TRIALS_ONLY", frozenset({"AF"}))
+    df = _session([
+        _trial(None, 40000, condition="1-Back"),
+        _trial(1, 700, condition="1-Back"),
+        _trial(0, 1100, condition="1-Back"),
+    ])
+    _save(df, tmp_path, "NNB")
+    row = _master(tmp_path, "cc").loc[0]
+    assert row[["mean_rt", "n_trials", "n_correct"]].tolist() == [900, 2, 1]

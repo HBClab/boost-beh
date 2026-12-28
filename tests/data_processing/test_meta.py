@@ -76,6 +76,7 @@ def _ts_df():
                 "session_number": 1,
                 "block": "test",
                 "block_cond": cond,
+                "block_c": 1,
                 "con_img": cond,
                 "correct": 1,
                 "response_time": 500 + i * 10,
@@ -121,6 +122,7 @@ def test_meta_ts_master(tmp_path):
     df = pd.read_csv(_recreate(tmp_path, "ts") / "ts_master.csv")
     assert list(df.columns) == [
         "task", "subject_id", "session", "switch_cost", "mixing_cost",
+        "repeat_RT", "switch_RT", "single_RT", "repeat_ACC", "switch_ACC", "single_ACC",
     ]
     assert len(df) == 1
     assert df.loc[0, "task"] == "ATS"

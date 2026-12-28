@@ -9,6 +9,7 @@ Only test trials are scored (`QC_UTILS.get_test_trials`, `code/data_processing/u
 | Master | Tasks | Test trials |
 |---|---|---|
 | `cc_master.csv` | AF, NF, ATS, NTS, NNB, VNB | `block == "test"` |
+| `ts_master.csv` | ATS, NTS | `block == "test"` |
 | `mem_master.csv` | FN, SM | `block == "test"` |
 | `ps_master.csv` | PC, LC, DSST | `condition == "test"` |
 
@@ -47,6 +48,24 @@ One row per session. `condition` is `block_c`, which is 1 for every test trial.
 |---|---|---|
 | `condition` | | `block_c`: 1 and 2 for PC and LC, 1 for DSST |
 | `count_correct` | trials | Correct test trials in that block |
+
+## ts_master.csv
+
+One row per ATS or NTS session (`QC_UTILS.get_task_switching_scores`).
+
+| Column | Unit | Rule |
+|---|---|---|
+| `switch_cost` | ms | `switch_RT - repeat_RT` |
+| `mixing_cost` | ms | `repeat_RT - single_RT` |
+| `repeat_RT`, `switch_RT` | ms | Mean RT of correct repeat or switch trials in the mixed blocks (`block_cond` C) |
+| `single_RT` | ms | Mean RT of correct trials in the single-task blocks: the average of the means of A and B |
+| `repeat_ACC`, `switch_ACC` | % | Correct answers out of all repeat or switch trials |
+| `single_ACC` | % | The average of the accuracy in A and B |
+
+- A trial is a repeat if its cue (`con_img`) is the same as on the trial just before it, and a switch if it is not. The trial before counts even if its answer was wrong.
+- The first trial of each of the four mixed blocks is neither.
+- A score is empty if no trial can give a value.
+- `cc_master.csv` has one mean for all mixed trials (condition C), with the first trial of each block included.
 
 ## wl_master.csv and wl_master_wide.csv
 

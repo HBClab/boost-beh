@@ -23,6 +23,7 @@ WL_SCORE_COLUMNS = [
     "block_1", "block_2", "block_3", "block_4", "block_5",
     "distraction", "immediate", "delay",
 ]
+WL_REPEAT_COLUMNS = [f"{column}_repeats" for column in WL_SCORE_COLUMNS]
 
 
 class META_RECREATE:
@@ -436,6 +437,7 @@ class META_RECREATE:
 
     def _build_wl_master(self) -> Tuple[pd.DataFrame, pd.DataFrame]:
         rows: Dict[Tuple[str, object], Dict[str, object]] = {}
+        blocks_reached: Dict[Tuple[Tuple[str, object], str], int] = {}
 
         for task, csv_path in self._iter_task_files(self.WL_TASKS):
             df = pd.read_csv(csv_path)
@@ -449,63 +451,62 @@ class META_RECREATE:
             wl_qc = WL_QC()
             if task == "WL":
                 df_all, _ = wl_qc.wl_qc(df, version)
-                counts = WL_QC.wl_count_correct(df_all).iloc[0].to_dict()
-                upd = {
-                    "block_1": counts.get("learn_1", 0),
-                    "block_2": counts.get("learn_2", 0),
-                    "block_3": counts.get("learn_3", 0),
-                    "block_4": counts.get("learn_4", 0),
-                    "block_5": counts.get("learn_5", 0),
-                    "distraction": counts.get("distraction", 0),
-                    "immediate": counts.get("immediate", 0),
-                    "task": "WL",
-                }
+                scores, repeats = wl_qc.wl_count_correct(df_all), wl_qc.wl_count_repeats(df_all)
             else:
                 df_all, _ = wl_qc.dwl_qc(df, version)
-                counts = WL_QC.dwl_count_correct(df_all).iloc[0].to_dict()
-                upd = {
-                    "delay": counts.get("delay", 0),
-                    "task": "DWL",
-                }
+                scores, repeats = wl_qc.dwl_count_correct(df_all), wl_qc.dwl_count_repeats(df_all)
 
             key = (identifiers.subject_id, identifiers.session)
+            # Two files for one session: a stopped attempt never replaces, or
+            # mixes with, an attempt that reached more blocks.
+            blocks_run = self._wl_blocks_run(df)
+            if len(blocks_run) < blocks_reached.get((key, task), 0):
+                continue
+            blocks_reached[(key, task)] = len(blocks_run)
+
+            upd = {"task": task}
+            for block in blocks_run:
+                column = block.replace("learn_", "block_")
+                upd[column] = scores.iloc[0][block]
+                upd[f"{column}_repeats"] = repeats.iloc[0][block]
+
             rows.setdefault(
                 key,
                 {
                     "subject_id": identifiers.subject_id,
                     "session": identifiers.session,
                     "task": None,
-                    # NA (not 0) when the WL or DWL source file is missing
-                    **{col: pd.NA for col in WL_SCORE_COLUMNS},
+                    # NA (not 0) when the WL or DWL source file is missing, or
+                    # when the session stopped before the block
+                    **{col: pd.NA for col in WL_SCORE_COLUMNS + WL_REPEAT_COLUMNS},
                 },
             )
 
             rows[key].update(upd)
 
-        ordered_columns = [
-            "task",
-            "subject_id",
-            "session",
-            "block_1",
-            "block_2",
-            "block_3",
-            "block_4",
-            "block_5",
-            "distraction",
-            "immediate",
-            "delay",
-        ]
+        count_columns = WL_SCORE_COLUMNS + WL_REPEAT_COLUMNS
+        ordered_columns = ["task", "subject_id", "session"] + count_columns
 
         if rows:
             wide = pd.DataFrame(rows.values())
             wide = wide[ordered_columns]
-            wide[WL_SCORE_COLUMNS] = wide[WL_SCORE_COLUMNS].astype("Int64")
+            wide[count_columns] = wide[count_columns].astype("Int64")
             wide = wide.sort_values(["subject_id", "session"]).reset_index(drop=True)
         else:
             wide = pd.DataFrame(columns=ordered_columns)
 
         flat = wide.copy()
         return wide, flat
+
+    @staticmethod
+    def _wl_blocks_run(df: pd.DataFrame) -> List[str]:
+        """Blocks the session reached, as labeled by WL_QC (``learn_1``, ``immediate``, ...)."""
+        names = {"distr": "distraction", "immed": "immediate", "delay": "delay"}
+        blocks = [name for label, name in names.items() if (df["condition"] == label).any()]
+        learning = df[df["condition"] == "learn"]
+        if not learning.empty:
+            blocks += [f"learn_{int(block)}" for block in learning["block_c"].dropna().unique()]
+        return blocks
 
     @staticmethod
     def _extract_version(df: pd.DataFrame) -> Optional[object]:

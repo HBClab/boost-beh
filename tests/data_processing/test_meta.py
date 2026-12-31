@@ -48,22 +48,16 @@ def _wl_session(words, subject=401, session=1):
     header = pd.DataFrame([{"response": "space", "multichar_response": ""}])
     parts = [header]
     for trial in range(1, 6):
-        parts.append(
-            _type_words(
-                ["x"] + LIST_A1 if trial == 1 else LIST_A1,
-                "learn", trial, subject, session,
-            )
-        )
-    parts.append(_type_words(["x"] + LIST_A2, "distr", 6, subject, session))
-    parts.append(_type_words(["x"] + words, "immed", 7, subject, session))
+        parts.append(_type_words(LIST_A1, "learn", trial, subject, session))
+    parts.append(_type_words(LIST_A2, "distr", 6, subject, session))
+    parts.append(_type_words(words, "immed", 7, subject, session))
     df = pd.concat(parts, ignore_index=True)
     df["subject_id"], df["session_number"], df["task_vers"] = subject, session, "A"
     return df
 
 
 def _dwl_session(words, subject=401, session=1):
-    header = {"condition": None, "response": "space", "multichar_response": ""}
-    rows = [header] + [
+    rows = [
         {"condition": "delay", "response": "enter", "multichar_response": w + "enter"}
         for w in words
     ]
@@ -139,6 +133,9 @@ def test_meta_wl_master(tmp_path):
     assert list(df.columns) == [
         "task", "subject_id", "session", "block_1", "block_2", "block_3",
         "block_4", "block_5", "distraction", "immediate", "delay",
+        "block_1_repeats", "block_2_repeats", "block_3_repeats",
+        "block_4_repeats", "block_5_repeats", "distraction_repeats",
+        "immediate_repeats", "delay_repeats",
     ]
     assert len(df) == 1
     assert df.loc[0, "immediate"] == len(LIST_A1)

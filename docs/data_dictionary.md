@@ -47,3 +47,21 @@ One row per session. `condition` is `block_c`, which is 1 for every test trial.
 |---|---|---|
 | `condition` | | `block_c`: 1 and 2 for PC and LC, 1 for DSST |
 | `count_correct` | trials | Correct test trials in that block |
+
+## wl_master.csv and wl_master_wide.csv
+
+One row per session, from the WL file and the DWL file. Both masters are the same.
+
+| Column | Unit | Rule |
+|---|---|---|
+| `block_1` to `block_5` | words, 0 to 15 | Study-list words recalled in each learning block |
+| `distraction` | words, 0 to 15 | Distractor-list words recalled |
+| `immediate`, `delay` | words, 0 to 15 | Study-list words recalled after the distractor, and in the DWL task |
+| `<block>_repeats` | words | List words entered again in the same block, for each of the eight columns above |
+
+- A word is right if its similarity to a list word is above 80 (`WL_MATCH_THRESHOLD`). The lists are in `code/data_processing/word_lists.py`.
+- Words from the other list, or from no list, score nothing and are not repeats.
+- A word counts once per block. **Default, not confirmed by the study team**: `WL_REPEATS_ADD_POINTS` in `scoring_rules.py`. Score plus repeats gives the count with every repeat.
+- A word needs Enter. Letters typed when time runs out do not count. **Default, not confirmed**: `WL_UNSUBMITTED_WORDS_COUNT` in `scoring_rules.py`.
+- A block is empty, not 0, if its file is missing or the session stopped before the block.
+- If a session has two files, the one that reached more blocks is used.

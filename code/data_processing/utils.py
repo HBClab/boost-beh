@@ -506,10 +506,53 @@ import pandas as pd
 from fuzzywuzzy import fuzz
 from fuzzywuzzy import process
 
+from . import scoring_rules
+from .word_lists import lists_for_version
+
 # Similarity (0-100) must exceed this for a typed entry to count as correct.
 WL_MATCH_THRESHOLD = 80
 # Mean phase similarity below this flags a WL/DWL session as category 2.
 WL_QC_MEAN_SIMILARITY_MIN = 30
+
+
+def entered_word(text):
+    """
+    Split a saved WL or DWL response into (word, counts).
+
+    A submitted word is saved with "enter" after it. If time runs out first,
+    the letters typed so far are saved with "None" after them.
+    """
+    if text.endswith('enter'):
+        return text[:-5], True
+    if is_unsubmitted(text):
+        return text[:-4], scoring_rules.WL_UNSUBMITTED_WORDS_COUNT
+    return text, False
+
+
+def is_unsubmitted(text):
+    """True for letters cut off by the time limit; a bare "None" means nothing was typed."""
+    return text.endswith('None') and text != 'None'
+
+
+def match_word(word, word_list, used):
+    """
+    Match one entered word to the closest word of a list.
+
+    ``used`` holds the list words already matched in this block. A new match
+    is added to it.
+
+    Returns:
+        (best_match, ratio, repeat, correct), the last two as '1' or '0'. Only
+        a correct word can be a repeat.
+    """
+    best_match, ratio = process.extractOne(word, word_list, scorer=fuzz.ratio)[:2]
+    if ratio <= WL_MATCH_THRESHOLD:
+        return best_match, ratio, '0', '0'
+    if best_match in used:
+        return best_match, ratio, '1', '1'
+    used.append(best_match)
+    return best_match, ratio, '0', '1'
+
 
 class WL_UTILS:
     """
@@ -531,16 +574,12 @@ class WL_UTILS:
     - Input: A string ('A', 'B', or 'C').
     - Output: A list of word sets corresponding to the version.
 
-    3. filter_data():
-    - Filters the DataFrame to exclude practice blocks and removes the first row.
-    - Output: A filtered DataFrame.
-
-    4. find_word_ranges(data):
-    - Identifies ranges of rows in the dataset where 'response' is delimited by 'enter'.
-    - Input: A DataFrame subset.
+    3. find_word_ranges(data):
+    - Identifies the rows of each word in one block. A word ends with an 'enter' row.
+    - Input: A DataFrame with one block.
     - Output: A list of ranges (start and end indices) for processing.
 
-    5. add_metadata(data, ranges):
+    4. add_metadata(data, ranges):
     - Adds metadata to the identified ranges, including:
         - The multi-character response (up to the last 5 characters).
         - A flag indicating the use of 'backspace'.
@@ -548,21 +587,20 @@ class WL_UTILS:
     - Inputs: DataFrame subset and list of ranges.
     - Output: A list of updated ranges with metadata.
 
-    6. fuzzy_match(sub_list, word_list):
-    - Performs fuzzy matching to compare words in a list to a predefined key list.
+    5. fuzzy_match(sub_list, word_list):
+    - Performs fuzzy matching to compare the words of one block to a predefined key list.
     - Classifies matches based on similarity ratio (>80) and flags for repeats and correctness.
     - Inputs: A list of words and a reference list.
     - Output: A list of matching results with metadata.
 
-    7. create_dataframe(data, key, condition):
+    6. create_dataframe(data, key, condition):
     - Creates a new DataFrame for the results of fuzzy matching.
     - Inputs: Data subset, a selected key, and a condition ('distraction' or 'immediate').
     - Output: A DataFrame with matching results and metadata.
 
-    8. main(version):
+    7. main(version):
     - Executes the complete workflow:
         - Selects the key based on the version.
-        - Filters the data.
         - Processes conditions ('distraction' and 'immediate').
         - Combines results into a single DataFrame with trial indices.
     - Input: Version string ('A', 'B', or 'C').
@@ -588,7 +626,7 @@ class WL_UTILS:
     - 0: Backspace not used.
 
     5. repeat:
-    - A flag (1 or 0) indicating whether the matched word was already used in the task.
+    - A flag (1 or 0) indicating whether the matched word was already entered in the same block.
     - 1: Word is a repeat.
     - 0: Word is not a repeat.
 
@@ -625,26 +663,22 @@ class WL_UTILS:
         Initialize the WL_UTILS class with a DataFrame.
         """
         self.CATEGORY = 1
-        self.listA = [['book', 'flower', 'train', 'rug', 'meadow', 'harp', 'salt', 'finger', 'apple', 'log', 'button', 'key', 'gold', 'rattle'],['bowl', 'dawn', 'judge', 'grant', 'insect', 'plane', 'county', 'pool', 'seed', 'sheep', 'meal', 'coat', 'bottle', 'peach', 'chair']]
-        self.listB = [['street', 'grass', 'door', 'arm', 'star', 'wife', 'window', 'city', 'pupil', 'cabin', 'lake', 'pipe', 'skin', 'fire', 'clock'],['baby', 'ocean', 'palace', 'lip', 'bar', 'dress', 'steam', 'coin', 'rock', 'army', 'building', 'friend', 'storm', 'village', 'cell']]
-        self.listC = [['tower', 'wheat', 'queen', 'sugar', 'home', 'boy', 'doctor', 'camp', 'flag', 'letter', 'corn', 'nail', 'cattle', 'shore', 'body'],['sky', 'dollar', 'valley', 'butter', 'hall', 'diamond', 'winter', 'mother', 'christmas', 'meat', 'forest', 'tool', 'plant', 'money', 'hotel']]
 
-    def select_key(self, version):
-        keys = {'A': self.listA, 'B': self.listB, 'C': self.listC}
-        if version not in keys:
-            raise ValueError("Invalid version. Please choose 'A', 'B', or 'C'.")
-        return keys[version]
-
-    def filter_data(self, df):
-        "Remove the first row"
-        filtered = df.iloc[1:]
-        return filtered.reset_index(drop=True) #reset index to 0
+    @staticmethod
+    def select_key(version):
+        return lists_for_version(version)
 
     @staticmethod
     def find_word_ranges(data):
-        indices = data[data['response'] == 'enter'].index
-        ranges = [[start, end] for start, end in zip(indices[:-1], indices[1:])]
-        return ranges
+        """
+        Rows of each submitted word in one block, as [previous Enter, Enter].
+        The first word has no Enter before it and starts at the first key press.
+        """
+        is_end = data['response'] == 'enter'
+        if scoring_rules.WL_UNSUBMITTED_WORDS_COUNT:
+            is_end |= data['multichar_response'].astype(str).map(is_unsubmitted)
+        ends = data.index[is_end].tolist()
+        return [[start, end] for start, end in zip([0] + ends[:-1], ends)]
 
     # 1) add block extraction to add_metadata
     @staticmethod
@@ -655,12 +689,10 @@ class WL_UTILS:
         updated_ranges = []
         for r in ranges:
             start, end = r[0], r[1]
-            response_text = data.iloc[end]['multichar_response'][:-5]
+            response_text, _ = entered_word(data.iloc[end]['multichar_response'])
             backspace_flag = 1 if any('backspace' in data.iloc[j]['response'] for j in range(start, end)) else 0
             time_diff = data.iloc[end]['block_dur'] - data.iloc[start]['block_dur']
-            # derive the learn block from block_c within the range (mode is robust)
-            blk_series = data.loc[start:end, 'block_c'].dropna()
-            block_num = int(blk_series.mode().iat[0]) if not blk_series.empty else int(data.iloc[end]['block_c'])
+            block_num = int(data.iloc[end]['block_c'])
             updated_ranges.append([response_text, start, end, backspace_flag, time_diff, block_num])
         return updated_ranges
 
@@ -668,22 +700,18 @@ class WL_UTILS:
     @staticmethod
     def fuzzy_match(sub_list, word_list):
         """
-        Perform fuzzy matching and classify words based on similarity ratios.
+        Match the words of one block. ``repeat`` marks a list word that was
+        already entered in the same block.
         """
         results = []
         used = []
         for sub in sub_list:
-            first_item = str(sub[0]) if isinstance(sub, list) and len(sub) > 0 else None
-            if first_item:
-                best_match = process.extractOne(first_item, word_list, scorer=fuzz.ratio)
-                if best_match:
-                    matched_word, ratio = best_match
-                    repeat_flag = '1' if matched_word in used else '0'
-                    correct_flag = '1' if ratio > WL_MATCH_THRESHOLD else '0'
-                    if ratio > WL_MATCH_THRESHOLD:
-                        used.append(matched_word)
-                    # sub[5] is block_num from add_metadata
-                    results.append([first_item, matched_word, ratio, sub[3], repeat_flag, correct_flag, sub[5]])
+            word = str(sub[0])
+            if not word:
+                continue
+            matched_word, ratio, repeat_flag, correct_flag = match_word(word, word_list, used)
+            # sub[5] is block_num from add_metadata
+            results.append([word, matched_word, ratio, sub[3], repeat_flag, correct_flag, sub[5]])
         return results
 
     # 3) expose 'block' from create_dataframe
@@ -691,10 +719,14 @@ class WL_UTILS:
         """
         Create a DataFrame for the fuzzy matching results.
         """
-        word_ranges = self.find_word_ranges(data)
-        word_ranges = self.add_metadata(data, word_ranges)
         word_list = key[0] if condition in ['immediate', 'learn'] else key[1]
-        fuzzy_results = self.fuzzy_match(word_ranges, word_list)
+        fuzzy_results = []
+        # One block at a time: a word from an earlier learning block is not a repeat,
+        # and letters left without Enter do not run into the next block.
+        for _, block in data.groupby('block_c', sort=False):
+            block = block.reset_index(drop=True)
+            word_ranges = self.add_metadata(block, self.find_word_ranges(block))
+            fuzzy_results.extend(self.fuzzy_match(word_ranges, word_list))
         # include 'block' as last column (learn block number)
         df = pd.DataFrame(
             fuzzy_results,
@@ -705,11 +737,10 @@ class WL_UTILS:
     # 4) in main(): preserve learn block number, and add a separate 'condition' column
     def main(self, df, version):
         key = self.select_key(version)
-        filtered_data = self.filter_data(df).reset_index(drop=True)
-
-        dist = filtered_data[filtered_data['condition'] == 'distr'].reset_index(drop=True)
-        immed = filtered_data[filtered_data['condition'] == 'immed'].reset_index(drop=True)
-        learn = filtered_data[filtered_data['condition'] == 'learn'].reset_index(drop=True)
+        # The start row and practice have other condition labels
+        dist = df[df['condition'] == 'distr'].reset_index(drop=True)
+        immed = df[df['condition'] == 'immed'].reset_index(drop=True)
+        learn = df[df['condition'] == 'learn'].reset_index(drop=True)
 
         if dist.empty or immed.empty or learn.empty:
             self.CATEGORY = 3
@@ -739,48 +770,23 @@ class DWL_UTILS:
     applies fuzzy matching logic, and returns (df_all, CATEGORY).
 
     1) Takes in a DataFrame and a 'version' (A, B, or C).
-    2) Filters data (removing first row, resetting index).
-    3) Subsets the data where condition == 'delay'.
-    4) If that subset is empty, sets self.CATEGORY=3.
-    5) Else, performs fuzzy matching on that subset.
-    6) Returns the final DataFrame (df_all) and self.CATEGORY.
+    2) Subsets the data where condition == 'delay'.
+    3) If that subset is empty, sets self.CATEGORY=3.
+    4) Else, performs fuzzy matching on that subset.
+    5) Returns the final DataFrame (df_all) and self.CATEGORY.
     """
 
     def __init__(self):
         self.CATEGORY = 1  # Default category
-        # Predefined keys (lists for versions 'A','B','C')
-        self.listA = [
-            ['book', 'flower', 'train', 'rug', 'meadow', 'harp', 'salt', 'finger', 'apple', 'log', 'button', 'key', 'gold', 'rattle'],
-            ['bowl', 'dawn', 'judge', 'grant', 'insect', 'plane', 'county', 'pool', 'seed', 'sheep', 'meal', 'coat', 'bottle', 'peach', 'chair']
-        ]
-        self.listB = [
-            ['street', 'grass', 'door', 'arm', 'star', 'wife', 'window', 'city', 'pupil', 'cabin', 'lake', 'pipe', 'skin', 'fire', 'clock'],
-            ['baby', 'ocean', 'palace', 'lip', 'bar', 'dress', 'steam', 'coin', 'rock', 'army', 'building', 'friend', 'storm', 'village', 'cell']
-        ]
-        self.listC = [
-            ['tower', 'wheat', 'queen', 'sugar', 'home', 'boy', 'doctor', 'camp', 'flag', 'letter', 'corn', 'nail', 'cattle', 'shore', 'body'],
-            ['sky', 'dollar', 'valley', 'butter', 'hall', 'diamond', 'winter', 'mother', 'christmas', 'meat', 'forest', 'tool', 'plant', 'money', 'hotel']
-        ]
 
-    def select_key(self, version):
-        """Select a predefined list of keys (A, B, or C) based on the version."""
-        mapping = {'A': self.listA, 'B': self.listB, 'C': self.listC}
-        if version not in mapping:
-            raise ValueError("Invalid version. Please choose 'A', 'B', or 'C'.")
-        return mapping[version]
-
-    def filter_data(self, df):
-        """
-        Example filter step:
-        - Removes the first row
-        - Resets index
-        """
-        filtered = df.iloc[1:].reset_index(drop=True)
-        return filtered
+    @staticmethod
+    def select_key(version):
+        """Return the word lists of a version (A, B, or C)."""
+        return lists_for_version(version)
 
     def word_analysis_block(self, df_block, key_list):
         """
-        1. Process each row's 'multichar_response' by trimming the last 5 characters.
+        1. Get the word of each row from 'multichar_response' (see entered_word).
         2. Check for 'backspace' usage.
         3. Fuzzy match each processed word against the relevant key list (key_list[0]).
            (We only have one condition, so no splitting between key_list[0] or key_list[1].)
@@ -789,11 +795,9 @@ class DWL_UTILS:
         """
 
         # ----------------
-        # 1) Build word_list by trimming last 5 chars
+        # 1) Get the words, and whether each one counts
         # ----------------
-        word_list = df_block['multichar_response'].astype(str).apply(
-            lambda x: x[:-5] if len(x) >= 5 else x
-        ).tolist()
+        word_list = [entered_word(text) for text in df_block['multichar_response'].astype(str)]
 
         # ----------------
         # 2) Detect 'backspace' usage
@@ -810,22 +814,18 @@ class DWL_UTILS:
         used = []
         fuzzy_results = []
 
-        for i, word in enumerate(word_list):
+        for i, (word, counts) in enumerate(word_list):
             if not word:
                 # If empty or invalid
                 fuzzy_results.append([word, '', 0, backspace_list[i], '0', '0'])
                 continue
 
-            best_match_data = process.extractOne(word, match_list, scorer=fuzz.ratio)
-            if best_match_data:
-                matched_word, ratio_score = best_match_data[0], best_match_data[1]
-                repeat_flag = '1' if matched_word in used else '0'
-                correct_flag = '1' if ratio_score > WL_MATCH_THRESHOLD else '0'
-                if correct_flag == '1':
-                    used.append(matched_word)
-                fuzzy_results.append([word, matched_word, ratio_score, backspace_list[i], repeat_flag, correct_flag])
-            else:
-                fuzzy_results.append([word, '', 0, backspace_list[i], '0', '0'])
+            matched_word, ratio_score, repeat_flag, correct_flag = match_word(
+                word, match_list, used if counts else []
+            )
+            if not counts:
+                repeat_flag = correct_flag = '0'
+            fuzzy_results.append([word, matched_word, ratio_score, backspace_list[i], repeat_flag, correct_flag])
 
         # 4) Build a DataFrame with these columns
         df_out = pd.DataFrame(fuzzy_results, columns=['word', 'best_match', 'ratio', 'backspace', 'repeat', 'correct'])
@@ -836,23 +836,19 @@ class DWL_UTILS:
     def main(self, df, version):
         """
         1. Choose a key based on version.
-        2. Filter data (remove first row, reset index).
-        3. Subset data where condition == 'delay'.
-        4. If empty, set self.CATEGORY=3.
-        5. Else, process the 'delay' subset with word_analysis_block().
-        6. Return df_all, self.CATEGORY.
+        2. Subset data where condition == 'delay'.
+        3. If empty, set self.CATEGORY=3.
+        4. Else, process the 'delay' subset with word_analysis_block().
+        5. Return df_all, self.CATEGORY.
         """
 
         # 1) Select key
         key_list = self.select_key(version)
 
-        # 2) Filter data
-        filtered_data = self.filter_data(df)
+        # 2) Subset only rows where condition == 'delay'. The first row is already a word.
+        df_delay = df[df['condition'] == 'delay'].reset_index(drop=True)
 
-        # 3) Subset only rows where condition == 'delay'
-        df_delay = filtered_data[filtered_data['condition'] == 'delay'].reset_index(drop=True)
-
-        # 4) If empty => self.CATEGORY=3
+        # 3) If empty => self.CATEGORY=3
         if df_delay.empty:
             self.CATEGORY = 3
             # You can return an empty DataFrame or handle differently
@@ -861,9 +857,9 @@ class DWL_UTILS:
             ])
             return df_all, self.CATEGORY
 
-        # 5) Otherwise, process this single block
+        # 4) Otherwise, process this single block
         df_out_delay = self.word_analysis_block(df_delay, key_list)
 
-        # 6) That's our final DataFrame
+        # 5) That's our final DataFrame
         df_all = df_out_delay.reset_index(drop=True)
         return df_all, self.CATEGORY

@@ -95,6 +95,7 @@ def test_meta_cc_master(tmp_path):
     df = pd.read_csv(_recreate(tmp_path, "cc") / "cc_master.csv")
     assert list(df.columns) == [
         "task", "subject_id", "session", "condition", "accuracy", "mean_rt",
+        "n_trials", "n_correct",
     ]
     assert len(df) == 2
     assert set(df["condition"]) == {"AF", "NF"}
@@ -105,7 +106,7 @@ def test_meta_mem_master(tmp_path):
     df = pd.read_csv(_recreate(tmp_path, "mem") / "mem_master.csv")
     assert list(df.columns) == [
         "task", "subject_id", "session", "condition",
-        "count_correct", "mean_rt", "accuracy",
+        "count_correct", "mean_rt", "accuracy", "n_trials", "n_correct",
     ]
     assert len(df) == 2
     assert set(df["condition"]) == {0, 1}

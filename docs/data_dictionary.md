@@ -24,7 +24,13 @@ One row per session and condition.
 |---|---|---|
 | `condition` | | AF, NF: `con`, `inc`. NNB, VNB: `1-Back`, `2-Back`. ATS, NTS: `A` and `B` (one task per block), `C` (mixed blocks) |
 | `accuracy` | % | Correct test trials out of test trials with a `correct` value of 0 or 1 |
-| `mean_rt` | ms | Mean `response_time` of the test trials |
+| `mean_rt` | ms | Mean `response_time` of the correct test trials. Empty if no trial is correct |
+| `n_trials` | trials | Test trials with a `correct` value of 0 or 1. A missed response has the value 0 and counts |
+| `n_correct` | trials | Test trials with `correct` = 1 |
+
+In the n-back tasks the first trial of each 1-back block and the first two of each 2-back block have no `correct` value. They are in none of the columns.
+
+The study documents ask for correct trials for AF, NF, ATS and NTS. For NNB, VNB, FN and SM this is a **default, not confirmed by the study team**. To change it, edit `RT_CORRECT_TRIALS_ONLY` in `code/data_processing/scoring_rules.py`.
 
 ## mem_master.csv
 
@@ -33,8 +39,7 @@ One row per session. `condition` is `block_c`, which is 1 for every test trial.
 | Column | Unit | Rule |
 |---|---|---|
 | `count_correct` | trials | Correct test trials (FN has 24 test trials, SM has 80) |
-| `accuracy` | % | As in `cc_master.csv` |
-| `mean_rt` | ms | As in `cc_master.csv` |
+| `accuracy`, `mean_rt`, `n_trials`, `n_correct` | | As in `cc_master.csv`. `n_correct` equals `count_correct` |
 
 ## ps_master.csv
 

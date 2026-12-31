@@ -76,8 +76,8 @@ python code/main_handler.py AF
 ```
 
 Outputs land under `data/` using the subject -> task folder pattern enforced by `SAVE_EVERYTHING`. Every run also refreshes the aggregated CSVs in `meta/` via `META_RECREATE`:
-- `cc_master.csv`: condition-level accuracy + mean RT for CC tasks.
-- `mem_master.csv`: joined counts/RT/accuracy for FN/SM.
+- `cc_master.csv`: condition-level accuracy, mean RT of correct trials and trial counts for CC tasks.
+- `mem_master.csv`: the same for FN/SM.
 - `ps_master.csv`: per-block correct counts for PS tasks.
 - `wl_master_wide.csv` & `wl_master.csv`: wide vs flattened WL summaries combining WL + DWL submissions.
 

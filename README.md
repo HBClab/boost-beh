@@ -25,7 +25,7 @@ code/
     path_logic.py        # Optional helper to mirror generated outputs onto the BOOST file server
 
 data/                   # Subject-level caches (obs/int sites, then subject/task/data|plot)
-meta/                   # Aggregate CSVs rebuilt via META_RECREATE (cc_master, mem_master, ps_master, wl_master[_wide])
+meta/                   # Aggregate CSVs rebuilt via META_RECREATE (cc_master, mem_master, ps_master, ts_master, wl_master[_wide])
 group/plots/            # Example construct plots for quick reference
 requirements.txt        # Python dependencies for QC + plotting
 run.py                  # Flask placeholder (not yet active)
@@ -79,6 +79,7 @@ Outputs land under `data/` using the subject -> task folder pattern enforced by 
 - `cc_master.csv`: condition-level accuracy, mean RT of correct trials and trial counts for CC tasks.
 - `mem_master.csv`: the same for FN/SM.
 - `ps_master.csv`: per-block correct counts for PS tasks.
+- `ts_master.csv`: switch and mixing costs for ATS/NTS, with the repeat, switch and single-task RT and accuracy behind them.
 - `wl_master_wide.csv` & `wl_master.csv`: WL + DWL scores per block, with repeats in their own columns.
 
 CC, MEM and PS scores use test trials only. `docs/data_dictionary.md` has the scoring rules, and

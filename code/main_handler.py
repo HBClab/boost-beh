@@ -82,7 +82,7 @@ class Handler:
             return
 
         self._flush_skipped_subjects()
-        for domain in ("cc", "mem", "ps", "wl"):
+        for domain in ("cc", "mem", "ps", "wl", "ts"):
             self._meta_recreator.recreate(domain)
         self._meta_rebuild_pending = False
 

@@ -9,7 +9,7 @@ from typing import Dict, Iterable, List, Optional, Tuple
 import pandas as pd
 
 from . import scoring_rules
-from .utils import QC_UTILS
+from .utils import QC_UTILS, TS_SCORE_COLUMNS
 from .wl_qc import WL_QC
 
 
@@ -67,7 +67,7 @@ class META_RECREATE:
         Rebuild the meta CSV(s) for ``domain`` and return the paths written.
 
         Args:
-            domain: One of ``cc``, ``mem``, ``ps``, or ``wl`` (case-insensitive).
+            domain: One of ``cc``, ``mem``, ``ps``, ``wl``, or ``ts`` (case-insensitive).
 
         Returns:
             Mapping of output filename to absolute Path.
@@ -274,48 +274,28 @@ class META_RECREATE:
     
     def _build_ts_master(self) -> pd.DataFrame:
         records: List[Dict[str, object]] = []
-        tasks = self.TS_TASKS  # {"ATS", "NTS"}
 
-        # only scan intervention cache
-        roots = [
-            self.data_root / "int" / "UI",
-            self.data_root / "obs" / "UI",
-        ]
+        for task, csv_path in self._iter_task_files(self.TS_TASKS):
+            df = pd.read_csv(csv_path)
+            if df.empty:
+                continue
 
-        for root in roots:
-            for task in sorted(tasks):
-                pattern = f"**/{task}/data/*.csv"
-                for csv_path in sorted(root.glob(pattern)):
-                    df = pd.read_csv(csv_path)
-                    if df.empty:
-                        continue
+            identifiers = self._parse_identifiers(csv_path, df)
+            df = self._normalize_correct_column(df, "correct")
+            df = self._test_trials(df, "cc", task)
+            if df.empty:
+                continue
 
-                    identifiers = self._parse_identifiers(csv_path, df)
+            records.append(
+                {
+                    "task": task,
+                    "subject_id": identifiers.subject_id,
+                    "session": identifiers.session,
+                    **self._qc_utils.get_task_switching_scores(df),
+                }
+            )
 
-                    switch_cost = self._qc_utils.get_switching_cost(
-                        df,
-                        correct_only=True,      # keep if that’s your convention
-                        test_block_value="test" # keep if that’s your convention
-                    )
-
-                    mixing_cost = self._qc_utils.get_mixing_cost(
-                        df,
-                        correct_only=True,
-                        test_block_value="test"
-                    )
-
-                    records.append({
-                        "task": task,
-                        "subject_id": identifiers.subject_id,
-                        "session": identifiers.session,
-                        "switch_cost": switch_cost,
-                        "mixing_cost": mixing_cost,
-                    })
-
-        out = pd.DataFrame(
-            records,
-            columns=["task", "subject_id", "session", "switch_cost", "mixing_cost"],
-        )
+        out = pd.DataFrame(records, columns=["task", "subject_id", "session"] + TS_SCORE_COLUMNS)
         if not out.empty:
             out = out.sort_values(["task", "subject_id", "session"]).reset_index(drop=True)
         return out

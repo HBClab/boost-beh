@@ -178,6 +178,15 @@ class META_RECREATE:
     
     
 
+    def _test_trials(self, df: pd.DataFrame, domain: str, task: str) -> pd.DataFrame:
+        """Test trials of one file; empty, with a message, if it cannot be scored."""
+        try:
+            return self._qc_utils.get_test_trials(df, domain)
+        except ValueError as err:
+            # The nightly log is public: no file name, because it holds the participant ID
+            print(f"WARNING: one {task} file is not scored: {err}")
+            return df.iloc[0:0]
+
     # ----------------------------------------------------------- domain builds
     def _build_cc_master(self) -> pd.DataFrame:
         records: List[Dict[str, object]] = []
@@ -194,6 +203,10 @@ class META_RECREATE:
                 continue
 
             df = self._normalize_correct_column(df, "correct")
+            df = self._test_trials(df, "cc", task)
+            if df.empty:
+                continue
+
             acc_by = self._qc_utils.get_acc_by_block_cond(
                 df,
                 block_cond_column_name=cond_col,
@@ -299,6 +312,10 @@ class META_RECREATE:
                 continue
 
             df = self._normalize_correct_column(df, "correct")
+            df = self._test_trials(df, "mem", task)
+            if df.empty:
+                continue
+
             ct_by = self._qc_utils.get_count_correct(
                 df,
                 block_cond_column_name="block_c",
@@ -366,6 +383,10 @@ class META_RECREATE:
                 continue
 
             df = self._normalize_correct_column(df, "correct")
+            df = self._test_trials(df, "ps", task)
+            if df.empty:
+                continue
+
             ct_by = self._qc_utils.get_count_correct(
                 df,
                 block_cond_column_name="block_c",
